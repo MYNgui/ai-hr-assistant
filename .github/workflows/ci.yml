@@ -1,0 +1,27 @@
+name: CI - Pull Request Verification
+
+on:
+  pull_request:
+    branches:
+      - release_dev
+      - release_sit
+      - release_stg
+      - release_prod
+    types:
+      - opened
+      - synchronize
+      - reopened
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify Application
+    uses: ./.github/workflows/reusable-verify.yml

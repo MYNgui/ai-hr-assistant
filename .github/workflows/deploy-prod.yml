@@ -1,0 +1,38 @@
+name: Deploy - PROD
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Enter DEPLOY-PROD to confirm"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify PROD
+    if: >-
+      github.ref == 'refs/heads/release_prod' &&
+      inputs.confirmation == 'DEPLOY-PROD'
+    uses: ./.github/workflows/reusable-verify.yml
+
+  deployment-preview:
+    name: PROD Deployment Preview
+    needs: verify
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Display deployment information
+        run: |
+          echo "Environment: PROD"
+          echo "Branch: $GITHUB_REF_NAME"
+          echo "Commit: $GITHUB_SHA"
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Production deployment preview completed."
