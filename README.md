@@ -19,6 +19,8 @@ Employees can look up company policies, check their own remaining leave and prep
 
 The included fictional policy describes 16 days of leave. A fresh employee account has 14. This distinction is intentional. A document can explain the rules, while only the leave service determines the available balance.
 
+See the [development workflow](docs/development-workflow.md) for branch naming, PR checks and release promotion.
+
 ## Run locally
 
 Start Docker Desktop. From the repository root in PowerShell with Python 3.12 available, run
