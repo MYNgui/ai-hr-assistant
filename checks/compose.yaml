@@ -1,0 +1,12 @@
+# Only applied by verify.py to an isolated project.
+services:
+  db:
+    ports: !reset []
+  backend:
+    ports: !reset []
+    volumes:
+      - ./backend/tests:/srv/tests:ro
+      - ./examples:/examples:ro
+  frontend:
+    ports: !override
+      - "127.0.0.1::3000"

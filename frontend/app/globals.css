@@ -1,0 +1,57 @@
+@import "tailwindcss";
+@theme inline {
+  --color-ring: var(--color-teal-700);
+  --color-input: var(--color-slate-200);
+  --color-muted-foreground: var(--color-slate-500);
+  --color-primary: var(--color-teal-800);
+  --color-primary-foreground: white;
+}
+body {
+  background: #f6f8fa;
+  color: #182739;
+  font-family: Arial, Helvetica, sans-serif;
+}
+button:enabled,
+select {
+  cursor: pointer;
+}
+@layer base {
+  dialog {
+    margin: auto;
+    color: inherit;
+  }
+}
+dialog::backdrop {
+  background: #10223573;
+  backdrop-filter: blur(3px);
+}
+th,
+td {
+  padding: 16px 18px;
+  text-align: left;
+}
+th {
+  font-weight: 600;
+  font-size: 12px;
+  color: #586777;
+}
+td {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  max-width: 300px;
+}
+tbody tr {
+  border-top: 1px solid #edf0f3;
+}
+
+body:has(dialog:modal) {
+  overflow: hidden;
+}
+
+.chat-workspace:has(> dialog[open])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #10223545;
+  backdrop-filter: blur(3px);
+}
