@@ -1,0 +1,35 @@
+name: Deploy - DEV
+
+on:
+  push:
+    branches:
+      - release_dev
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify DEV
+    if: github.ref == 'refs/heads/release_dev'
+    uses: ./.github/workflows/reusable-verify.yml
+
+  deployment-preview:
+    name: DEV Deployment Preview
+    needs: verify
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Display deployment information
+        run: |
+          echo "Environment: DEV"
+          echo "Branch: $GITHUB_REF_NAME"
+          echo "Commit: $GITHUB_SHA"
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Deployment preview completed."

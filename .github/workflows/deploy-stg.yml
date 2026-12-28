@@ -1,0 +1,35 @@
+name: Deploy - STG
+
+on:
+  push:
+    branches:
+      - release_stg
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-stg
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify STG
+    if: github.ref == 'refs/heads/release_stg'
+    uses: ./.github/workflows/reusable-verify.yml
+
+  deployment-preview:
+    name: STG Deployment Preview
+    needs: verify
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Display deployment information
+        run: |
+          echo "Environment: STG"
+          echo "Branch: $GITHUB_REF_NAME"
+          echo "Commit: $GITHUB_SHA"
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Deployment preview completed."

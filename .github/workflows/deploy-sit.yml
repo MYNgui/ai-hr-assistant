@@ -1,0 +1,35 @@
+name: Deploy - SIT
+
+on:
+  push:
+    branches:
+      - release_sit
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-sit
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify SIT
+    if: github.ref == 'refs/heads/release_sit'
+    uses: ./.github/workflows/reusable-verify.yml
+
+  deployment-preview:
+    name: SIT Deployment Preview
+    needs: verify
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Display deployment information
+        run: |
+          echo "Environment: SIT"
+          echo "Branch: $GITHUB_REF_NAME"
+          echo "Commit: $GITHUB_SHA"
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Deployment preview completed."
