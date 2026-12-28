@@ -11,6 +11,7 @@ on:
       - opened
       - synchronize
       - reopened
+      - edited
 
   workflow_dispatch:
 
@@ -22,6 +23,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  branches:
+    name: Validate Branch Rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check pull request direction
+        if: github.event_name == 'pull_request'
+        run: python3 checks/branch_rules.py
+      - name: Test branch rules
+        run: python3 -m unittest discover -s checks -p test_branch_rules.py
+
   verify:
     name: Verify Application
+    needs: branches
     uses: ./.github/workflows/reusable-verify.yml
