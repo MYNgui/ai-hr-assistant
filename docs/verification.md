@@ -19,7 +19,7 @@ To select Chrome on Windows, set `$env:BROWSER_CHANNEL = "chrome"`. To update th
 4. [Browser checks](../checks/demo.mjs) use two independent sessions. HR publishes a document. An employee verifies a citation and balance, switches between the bubble and full chat, reviews and submits. The test checks for zero requests before confirmation, exactly one pending request afterwards and rejection of a replay. HR approves. The employee sees the decision. The test checks mobile width and logout.
 5. The runner removes only the generated project's containers, images, network and volume in a finally block. If interrupted before cleanup, identify the generated name printed at startup with `docker compose ls`. Never remove your regular database volume to fix a test failure.
 
-The [GitHub Actions workflow](../.github/workflows/verify.yml) runs the same command on pushes and pull requests. A local pass does not establish that a hosted runner has completed.
+The [reusable workflow](../.github/workflows/reusable-verify.yml) runs the same command for PR verification and release previews. [PR checks](../.github/workflows/ci.yml) first validate the [branch rules](development-workflow.md). A local pass does not establish that a hosted runner has completed.
 
 ## AI evaluation
 
