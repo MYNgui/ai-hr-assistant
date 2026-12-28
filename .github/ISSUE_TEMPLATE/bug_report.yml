@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a reproducible problem with fictional data.
+body:
+  - type: markdown
+    attributes:
+      value: Remove credentials, tokens and real employee details before posting.
+  - type: input
+    id: environment
+    attributes:
+      label: Environment and version
+      placeholder: DEV, commit SHA, browser or OS
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the account role and relevant prerequisites.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results
+    validations:
+      required: true
