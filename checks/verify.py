@@ -1,5 +1,6 @@
 """Build, migrate and exercise a disposable stack without using local .env files."""
 import argparse
+import json
 import os
 from pathlib import Path
 import secrets
@@ -9,7 +10,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def verify(screenshots):
+def verify(screenshots=False, *, images=None, prebuilt=False):
     project = "aihr-check-" + secrets.token_hex(6)
     with tempfile.TemporaryDirectory() as directory:
         config = Path(directory) / "check.env"
@@ -20,6 +21,12 @@ def verify(screenshots):
         env = dict(os.environ, **settings, HR_ENV_FILE=config.as_posix())
         command = ["docker", "compose", "-p", project, "--env-file", str(config),
                    "-f", "compose.yaml", "-f", "checks/compose.yaml"]
+        if images:
+            override = Path(directory) / "images.json"
+            override.write_text(json.dumps({"services": {
+                service: {"image": image} for service, image in images.items()
+            }}), encoding="utf-8")
+            command.extend(["-f", str(override)])
 
         def compose(*args, **kwargs):
             return subprocess.run([*command, *args], cwd=ROOT, env=env, text=True,
@@ -27,7 +34,14 @@ def verify(screenshots):
 
         print(f"Starting isolated stack {project}", flush=True)
         try:
-            compose("up", "--build", "--wait", "-d")
+            if prebuilt:
+                if not images:
+                    raise ValueError("Expected prebuilt images")
+                compose("up", "--no-build", "--pull", "never", "--wait", "-d")
+            elif images:
+                compose("up", "--build", "--pull", "never", "--wait", "-d")
+            else:
+                compose("up", "--build", "--wait", "-d")
             compose("exec", "-T", "backend", "alembic", "check")
             compose("run", "--rm", "--no-deps", "--user", "0", "-T", "backend",
                     "sh", "-ec", "pip install -q --no-cache-dir -r requirements-dev.txt && "
@@ -44,7 +58,8 @@ def verify(screenshots):
                            env=dict(os.environ, **passwords, CAPTURE="1" if screenshots else "0"))
         finally:
             # The name is random and never taken from a user-supplied project or .env.
-            compose("down", "--volumes", "--rmi", "local")
+            cleanup = [] if images else ["--rmi", "local"]
+            compose("down", "--volumes", *cleanup)
 
 
 if __name__ == "__main__":
