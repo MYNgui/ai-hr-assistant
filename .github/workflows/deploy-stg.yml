@@ -18,7 +18,12 @@ jobs:
   verify:
     name: Verify STG
     if: github.ref == 'refs/heads/release_stg'
+    permissions:
+      contents: read
+      packages: read
     uses: ./.github/workflows/reusable-verify.yml
+    with:
+      registry: ${{ vars.GHCR_ENABLED == 'true' }}
 
   deployment-preview:
     name: STG Deployment Preview

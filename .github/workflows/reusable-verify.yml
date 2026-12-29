@@ -2,10 +2,12 @@ name: Reusable - Application Verification
 
 on:
   workflow_call:
+    inputs:
+      registry:
+        type: boolean
+        default: false
 
-permissions:
-  contents: read
-
+# The caller grants package write access only to the DEV release job.
 jobs:
   integration:
     name: Application Integration Tests
@@ -17,6 +19,8 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup Python
         uses: actions/setup-python@v6
@@ -31,7 +35,18 @@ jobs:
       - name: Install testing dependencies
         run: npm ci --prefix checks --ignore-scripts
 
+      - name: Test registry workflow
+        run: python -m unittest discover -s checks -p test_registry.py
+
       - name: Run application verification
+        if: ${{ !inputs.registry }}
         run: python checks/verify.py
         env:
           BROWSER_CHANNEL: chrome
+
+      - name: Verify and publish DEV images or verify promoted digests
+        if: inputs.registry
+        run: python checks/registry.py
+        env:
+          BROWSER_CHANNEL: chrome
+          GHCR_TOKEN: ${{ github.token }}
