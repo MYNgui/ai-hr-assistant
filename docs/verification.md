@@ -11,6 +11,8 @@ To select Chrome on Windows, set `$env:BROWSER_CHANNEL = "chrome"`. To update th
 
 ## Execution
 
+Run `python -m unittest discover -s checks -v` for branch and registry tests without Docker or credentials. Registry tests simulate push and pull operations. The [release workflow](deployment.md#release-images-on-ghcr) also supports testing prebuilt images.
+
 [verify.py](../checks/verify.py) creates a randomly named Compose project, a fresh volume and temporary credentials. It overrides the app environment file, disables host database and backend ports and binds the frontend to a free loopback port. Your regular app can stay running. No seed passwords or model keys are needed.
 
 1. The production frontend image runs TypeScript checks and a Next.js build. All three services must report healthy.
