@@ -9,13 +9,30 @@ The [release script](../checks/registry.py) uses the runner's short-lived GitHub
 1. DEV builds three Linux images from the checked-out source and runs [verification](verification.md) on them. Only after all tests pass does it push the images. The database image contains PostgreSQL and the pgvector extension. Database rows live in a separate volume.
 2. Look in the DEV workflow summary for the three digest references. For this repository the package names are `ghcr.io/myngui/ai-hr-assistant-frontend`, `ghcr.io/myngui/ai-hr-assistant-backend` and `ghcr.io/myngui/ai-hr-assistant-db`.
 3. Promote via the [release branches](development-workflow.md). Each lookup uses `tree-<git-tree-id>` because a merge commit can change the commit ID while preserving source contents. Run `git rev-parse 'HEAD^{tree}'` to inspect a checkout. A change to any tracked file changes the lookup key.
-4. SIT, STG and manually confirmed PROD resolve all three tags, pull by SHA-256 digest and test without rebuilding. Compare the three summary digests with the successful DEV run before advancing. The preview jobs do not connect to a server.
+4. SIT, STG and manually confirmed PROD resolve all three tags, pull by SHA-256 digest and test without rebuilding. Compare the three summary digests with the successful DEV run before advancing. The publishing jobs do not connect to a server.
 
 If GHCR reports a bare `denied` after layer progress, DEV retries only that image after 10 seconds and then 30 seconds. It reuses the verified local image. An immediate denial or a third failure stops publication. Check the job's package permissions and the package's Actions access before rerunning. A package can exist without the expected tag.
 
 Tags are mutable. Repeating DEV for the same tree can replace its tags. Finish a successful DEV run before promoting and repeat downstream verification if any digest changes. Keep the digest references for rollback and retain the referenced package versions.
 
 If matching images are missing, verification stops. Check package access and compare the release tree with DEV. For a hotfix or conflict resolution that produces a new tree, first publish that exact tree through DEV. If DEV already contains unrelated work, keep the emergency release on hold until a separate reviewed hotfix build is available. Do not substitute a newer DEV image.
+
+## Release manifests
+
+Keep `GHCR_ENABLED=true` to verify registry images and publish manifests. The following optional repository variables default to enabled. Set one to `false` to pause publication for that environment. Verification continues, including DEV image pushes. Pausing publication leaves existing releases available.
+
+| Branch | Trigger | Publication switch | Release asset |
+| --- | --- | --- | --- |
+| release_dev | Push or manual | PUBLISH_DEV_MANIFEST | dev-manifest.json |
+| release_sit | Push or manual | PUBLISH_SIT_MANIFEST | sit-manifest.json |
+| release_stg | Push or manual | PUBLISH_STG_MANIFEST | stg-manifest.json |
+| release_prod | Manual with `DEPLOY-PROD` | PUBLISH_PROD_MANIFEST | prod-manifest.json |
+
+Each successful publisher creates a separate GitHub Release tagged `<environment>-<run-id>-<attempt>`. DEV, SIT and STG are prereleases. Only PROD updates Latest. Each publishing job has repository contents write permission, runs without checking out the repository and checks the current branch tip before publishing. The verification job exports the tested digests directly.
+
+Open the publishing job summary for the exact download URL. Match the environment, repository, commit and image references against the verification summary. When promoting unchanged source, compare the tree ID and all three image digests across releases. Commit IDs may differ. Schema 1 records the run ID and attempt of verification. A retry of only the publisher can have a later attempt number. Treat all metadata as public.
+
+Publication does not restart containers. Desktop automation requires a separate local opt-in per environment. A future agent must validate the release source, commit and image references, skip unchanged digests and require separate review for database changes. Never use Latest to select a non-production release. The backend migrates on startup, so review migration compatibility before starting a second backend against production data.
 
 ## Supported target
 

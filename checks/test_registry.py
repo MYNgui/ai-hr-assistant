@@ -19,6 +19,37 @@ class RegistryTest(unittest.TestCase):
         self.verify = self.enterContext(patch("registry.verify"))
         self.inspect = self.enterContext(patch("registry.output", return_value="Digest:  " + self.digest))
 
+    def test_prod_manifest_contains_only_release_metadata_and_verified_images(self):
+        env = dict(GITHUB_REF="refs/heads/release_prod", GITHUB_EVENT_NAME="workflow_dispatch",
+                   GITHUB_REPOSITORY="MYNgui/ai-hr-assistant", GITHUB_SHA="c" * 40,
+                   GITHUB_RUN_ID="42", GITHUB_RUN_ATTEMPT="2", GHCR_TOKEN="unused")
+        self.assertEqual(registry.release_manifest(env, "a" * 40, self.images), {
+            "schema": 1, "environment": "prod", "repository": "myngui/ai-hr-assistant",
+            "commit": "c" * 40, "tree": "a" * 40, "run_id": "42", "attempt": "2",
+            "images": self.images,
+        })
+        for invalid in (self.tags, {"frontend": self.images["frontend"]},
+                        dict(self.images, db=self.images["backend"])):
+            with self.assertRaises(ValueError):
+                registry.release_manifest(env, "a" * 40, invalid)
+
+    def test_nonprod_manifests_follow_the_release_branch(self):
+        for stage in ("dev", "sit", "stg"):
+            for event in ("push", "workflow_dispatch"):
+                env = dict(GITHUB_REF=f"refs/heads/release_{stage}", GITHUB_EVENT_NAME=event,
+                           GITHUB_REPOSITORY="MYNgui/ai-hr-assistant", GITHUB_SHA="c" * 40,
+                           GITHUB_RUN_ID="42", GITHUB_RUN_ATTEMPT="1")
+                manifest = registry.release_manifest(env, "a" * 40, self.images)
+                self.assertEqual(manifest["environment"], stage)
+                self.assertEqual(manifest["images"], self.images)
+
+    def test_manifest_rejects_invalid_triggers(self):
+        for ref, event in (("release_dev", "pull_request"), ("release_prod", "push"),
+                           ("feature/19-test", "workflow_dispatch"), ("release_test", "push")):
+            with self.assertRaises(ValueError):
+                registry.release_manifest({"GITHUB_REF": "refs/heads/" + ref, "GITHUB_EVENT_NAME": event},
+                                       "a" * 40, self.images)
+
     def test_publish_verified_images(self):
         self.assertEqual(self.tags["db"], "ghcr.io/myngui/ai-hr-assistant-db:tree-" + "a" * 40)
         self.assertEqual(registry.release("refs/heads/release_dev", self.tags), self.images)
