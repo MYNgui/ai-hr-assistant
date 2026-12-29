@@ -18,7 +18,12 @@ jobs:
   verify:
     name: Verify SIT
     if: github.ref == 'refs/heads/release_sit'
+    permissions:
+      contents: read
+      packages: read
     uses: ./.github/workflows/reusable-verify.yml
+    with:
+      registry: ${{ vars.GHCR_ENABLED == 'true' }}
 
   deployment-preview:
     name: SIT Deployment Preview

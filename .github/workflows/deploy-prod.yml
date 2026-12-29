@@ -21,7 +21,12 @@ jobs:
     if: >-
       github.ref == 'refs/heads/release_prod' &&
       inputs.confirmation == 'DEPLOY-PROD'
+    permissions:
+      contents: read
+      packages: read
     uses: ./.github/workflows/reusable-verify.yml
+    with:
+      registry: ${{ vars.GHCR_ENABLED == 'true' }}
 
   deployment-preview:
     name: PROD Deployment Preview
