@@ -11,7 +11,9 @@ The [release script](../checks/registry.py) uses the runner's short-lived GitHub
 3. Promote via the [release branches](development-workflow.md). Each lookup uses `tree-<git-tree-id>` because a merge commit can change the commit ID while preserving source contents. Run `git rev-parse 'HEAD^{tree}'` to inspect a checkout. A change to any tracked file changes the lookup key.
 4. SIT, STG and manually confirmed PROD resolve all three tags, pull by SHA-256 digest and test without rebuilding. Compare the three summary digests with the successful DEV run before advancing. The preview jobs do not connect to a server.
 
-Tags are mutable. Repeating DEV for the same tree can replace its tags. Finish a successful DEV run before promoting and repeat downstream verification if any digest changes. If a push fails partway through, rerun DEV before using that set. Keep the digest references for rollback and retain the referenced package versions.
+If GHCR reports a bare `denied` after layer progress, DEV retries only that image after 10 seconds and then 30 seconds. It reuses the verified local image. An immediate denial or a third failure stops publication. Check the job's package permissions and the package's Actions access before rerunning. A package can exist without the expected tag.
+
+Tags are mutable. Repeating DEV for the same tree can replace its tags. Finish a successful DEV run before promoting and repeat downstream verification if any digest changes. Keep the digest references for rollback and retain the referenced package versions.
 
 If matching images are missing, verification stops. Check package access and compare the release tree with DEV. For a hotfix or conflict resolution that produces a new tree, first publish that exact tree through DEV. If DEV already contains unrelated work, keep the emergency release on hold until a separate reviewed hotfix build is available. Do not substitute a newer DEV image.
 

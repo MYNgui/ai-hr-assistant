@@ -2,6 +2,7 @@
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 
 from verify import verify
@@ -25,11 +26,31 @@ def pinned(tag, manifest):
     return tag.split(":")[0] + "@" + digest[1]
 
 
+def push_image(tag):
+    """Retry a late GHCR denial using the same verified local image."""
+    delays = (10, 30)
+    for attempt in range(len(delays) + 1):
+        print(f"Pushing {tag} (attempt {attempt + 1})", flush=True)
+        result = subprocess.run(["docker", "push", tag], stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True)
+        print(result.stdout, flush=True)
+        if result.returncode == 0:
+            return
+        # A newly created package can have layers but no tagged manifest.
+        progress = re.search(r": (Pushed|Layer already exists|Mounted from )", result.stdout)
+        denied = re.search(r"^(?:error from registry: )?denied\s*$", result.stdout, re.MULTILINE)
+        if not progress or not denied or attempt == len(delays):
+            result.check_returncode()
+        delay = delays[attempt]
+        print(f"::warning::GHCR denied {tag} after layer progress. Retrying in {delay}s.", flush=True)
+        time.sleep(delay)
+
+
 def release(branch, tags):
     if branch == "refs/heads/release_dev":
         verify(images=tags)
         for tag in tags.values():
-            subprocess.run(["docker", "push", tag], check=True)
+            push_image(tag)
     elif branch not in ("refs/heads/release_sit", "refs/heads/release_stg", "refs/heads/release_prod"):
         raise ValueError("Expected a release branch")
 
