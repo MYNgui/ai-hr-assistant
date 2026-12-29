@@ -26,7 +26,7 @@ Only same-repository PRs can promote releases, back-merge or submit hotfixes. Af
 2. Push the topic branch and open a PR. Review changes to workflows and validation code carefully because the PR can change its own checks.
 3. Wait for **Validate Branch Rules** and **Application Integration Tests**. Retargeting a PR reruns validation. A manual CI run tests the rules and application without validating a PR direction.
 4. Squash topic branches. Use **Create a merge commit** between release branches to preserve shared history. Keep all four release branches after merging.
-5. Check the deployment preview before promoting again. DEV, SIT and STG run on push. Run PROD manually on `release_prod` with `DEPLOY-PROD`. These jobs verify the application and print a preview. They do not update a server.
+5. With `GHCR_ENABLED=true`, check the [release manifest](deployment.md#release-manifests) after each promotion. DEV, SIT and STG publish prereleases on push. Run PROD manually on `release_prod` with `DEPLOY-PROD` to publish a full release. No workflow connects to the server.
 
 ## Repository settings
 
