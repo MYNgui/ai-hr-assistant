@@ -25,16 +25,12 @@ jobs:
     with:
       registry: ${{ vars.GHCR_ENABLED == 'true' }}
 
-  deployment-preview:
-    name: STG Deployment Preview
+  publish:
+    name: Publish STG manifest
     needs: verify
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Display deployment information
-        run: |
-          echo "Environment: STG"
-          echo "Branch: $GITHUB_REF_NAME"
-          echo "Commit: $GITHUB_SHA"
-          echo "Repository: $GITHUB_REPOSITORY"
-          echo "Deployment preview completed."
+    if: vars.GHCR_ENABLED == 'true' && vars.PUBLISH_STG_MANIFEST != 'false'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/reusable-publish.yml
+    with:
+      manifest: ${{ needs.verify.outputs.manifest }}
