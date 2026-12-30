@@ -1,0 +1,4 @@
+:8080 {
+	header X-AIHR-Proxy caddy
+	reverse_proxy frontend:3000
+}
