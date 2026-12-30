@@ -1,4 +1,5 @@
 """Publish verified DEV images and test matching release images by digest."""
+import json
 import os
 import re
 import subprocess
@@ -17,6 +18,32 @@ def output(*args):
 def image_tags(repository, tree):
     prefix = "ghcr.io/" + repository.lower()
     return {service: f"{prefix}-{service}:tree-{tree}" for service in SERVICES}
+
+
+def release_manifest(env, tree, images):
+    match = re.fullmatch(r"refs/heads/release_(dev|sit|stg|prod)", env["GITHUB_REF"])
+    if not match or env["GITHUB_EVENT_NAME"] not in ("push", "workflow_dispatch"):
+        raise ValueError("Expected a release branch workflow")
+    stage = match[1]
+    if stage == "prod" and env["GITHUB_EVENT_NAME"] != "workflow_dispatch":
+        raise ValueError("Expected a manual PROD run")
+    repository = env["GITHUB_REPOSITORY"].lower()
+    if set(images) != set(SERVICES):
+        raise ValueError("Incomplete image set")
+    for service, image in images.items():
+        prefix = f"ghcr.io/{repository}-{service}@sha256:"
+        if not re.fullmatch(re.escape(prefix) + "[0-9a-f]{64}", image):
+            raise ValueError(f"Invalid image for {service}")
+    return {
+        "schema": 1,
+        "environment": stage,
+        "repository": repository,
+        "commit": env["GITHUB_SHA"],
+        "tree": tree,
+        "run_id": env["GITHUB_RUN_ID"],
+        "attempt": env["GITHUB_RUN_ATTEMPT"],
+        "images": images,
+    }
 
 
 def pinned(tag, manifest):
@@ -76,6 +103,9 @@ def main():
         images = release(env["GITHUB_REF"], tags)
     finally:
         subprocess.run(["docker", "logout", "ghcr.io"], check=True)
+    manifest = release_manifest(env, tree, images)
+    with Path(env["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as outputs:
+        print("manifest=" + json.dumps(manifest), file=outputs)
     with Path(env["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
         print(f"### Verified images for tree `{tree}`\n", file=summary)
         for service, image in images.items():

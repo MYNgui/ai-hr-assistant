@@ -1,0 +1,54 @@
+name: Reusable - Publish release manifest
+
+on:
+  workflow_call:
+    inputs:
+      manifest:
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Publish verified release manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANIFEST: ${{ inputs.manifest }}
+        shell: python
+        run: |
+          import json, os, re, subprocess
+          from pathlib import Path
+
+          env = os.environ
+          ref = re.fullmatch(r"refs/heads/release_(dev|sit|stg|prod)", env["GITHUB_REF"])
+          if not ref or env["GITHUB_EVENT_NAME"] not in ("push", "workflow_dispatch"):
+              raise SystemExit("Invalid release trigger")
+          stage = ref[1]
+          if stage == "prod" and env["GITHUB_EVENT_NAME"] != "workflow_dispatch":
+              raise SystemExit("PROD requires manual confirmation")
+          repo, sha = env["GITHUB_REPOSITORY"], env["GITHUB_SHA"]
+          manifest = json.loads(env["MANIFEST"])
+          if (manifest["environment"] != stage or manifest["commit"] != sha
+                  or manifest["repository"] != repo.lower() or manifest["run_id"] != env["GITHUB_RUN_ID"]):
+              raise SystemExit("Manifest does not match this workflow")
+          current = subprocess.check_output(
+              ["gh", "api", f"repos/{repo}/branches/release_{stage}", "--jq", ".commit.sha"],
+              text=True).strip()
+          if current != sha:
+              raise SystemExit(f"release_{stage} moved. Start a new workflow run.")
+
+          tag = f"{stage}-{env['GITHUB_RUN_ID']}-{env['GITHUB_RUN_ATTEMPT']}"
+          asset = Path(f"{stage}-manifest.json")
+          asset.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          flags = ["--latest"] if stage == "prod" else ["--prerelease", "--latest=false"]
+          subprocess.run(["gh", "release", "create", tag, str(asset), "--repo", repo,
+                          "--target", sha, "--title", tag, *flags,
+                          "--notes", f"Verified {stage.upper()} images for {sha}. Desktop deployment is separate."],
+                         check=True)
+          with Path(env["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
+              print(f"[Download {asset}](https://github.com/{repo}/releases/download/{tag}/{asset})", file=summary)

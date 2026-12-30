@@ -6,11 +6,17 @@ on:
       registry:
         type: boolean
         default: false
+    outputs:
+      manifest:
+        description: Verified environment image references
+        value: ${{ jobs.integration.outputs.manifest }}
 
 # The caller grants package write access only to the DEV release job.
 jobs:
   integration:
     name: Application Integration Tests
+    outputs:
+      manifest: ${{ steps.registry.outputs.manifest }}
 
     runs-on: ubuntu-latest
 
@@ -45,6 +51,7 @@ jobs:
           BROWSER_CHANNEL: chrome
 
       - name: Verify and publish DEV images or verify promoted digests
+        id: registry
         if: inputs.registry
         run: python checks/registry.py
         env:
