@@ -50,6 +50,25 @@ The second command compares image references on running containers in Compose pr
 
 The optional third command requires an explicit environment and caches missing images by digest. It consumes disk and bandwidth. It cannot switch traffic, edit Compose settings, apply migrations or restart containers. No scheduler is installed.
 
+## Stage the PROD reverse proxy
+
+Copy the reviewed [proxy directory](../deploy/proxy) to `~/deployments/ai-hr-assistant/proxy` on the Docker host. Keep it separate from the PROD Compose directory. The staging listener binds only to `127.0.0.1:13010`. Existing requests on port 13000 continue to reach the original frontend.
+
+From the proxy directory, check the Docker network and start the proxy.
+
+```bash
+docker network inspect aihr-prod_default --format '{{range .Containers}}{{println .Name}}{{end}}'
+docker compose config --quiet
+docker compose up -d --wait --wait-timeout 90
+docker compose exec -T proxy caddy validate --config /etc/caddy/Caddyfile
+curl -sS -D - -o /dev/null http://127.0.0.1:13010/
+curl -sS -i http://127.0.0.1:13010/api/auth/me
+```
+
+If the frontend uses a different network, confirm its Compose service alias is `frontend` and set `AIHR_APP_NETWORK` in the proxy directory's own `.env`. Do not copy the application secrets there.
+
+Expect HTTP 200 on the home page and HTTP 401 for an anonymous identity request. Both responses should have an `X-AIHR-Proxy: caddy` header. The proxy sends all traffic to the existing frontend, which forwards API requests to the backend. No second application stack or migrations are started. To remove the staged proxy, run `docker compose -f ~/deployments/ai-hr-assistant/proxy/compose.yaml down` before removing the application network.
+
 ## Supported target
 
 A single Docker host running a private portfolio demo on loopback. Use [the quick start](../README.md#run-locally) on Windows. The first build requires network access to install dependencies, compile pgvector and obtain the checksum-verified multilingual encoder. No global npm or Python package installation is required for Compose.
