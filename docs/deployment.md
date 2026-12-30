@@ -34,6 +34,22 @@ Open the publishing job summary for the exact download URL. Match the environmen
 
 Publication does not restart containers. Desktop automation requires a separate local opt-in per environment. A future agent must validate the release source, commit and image references, skip unchanged digests and require separate review for database changes. Never use Latest to select a non-production release. The backend migrates on startup, so review migration compatibility before starting a second backend against production data.
 
+## Desktop release checks
+
+Copy the reviewed [agent](../checks/deploy_agent.py) to the host. It needs Python 3.12+ and no external Python packages. Run it manually from any directory.
+
+```bash
+python3 deploy_agent.py --list
+python3 deploy_agent.py --env prod
+python3 deploy_agent.py --env prod --pull
+```
+
+The first command checks the GitHub metadata, JSON asset checksum, image names, digests and corresponding successful workflow attempt for each environment. It searches up to 500 public releases. The checksum detects a mismatch with GitHub metadata. It does not independently authenticate the publisher.
+
+The second command compares image references on running containers in Compose project `aihr-prod`. Other environments use `aihr-dev`, `aihr-sit` and `aihr-stg`. Without an environment the agent checks all four. CURRENT means the reference matches, not that the service is healthy. NOT RUNNING also appears for environments that have never been deployed.
+
+The optional third command requires an explicit environment and caches missing images by digest. It consumes disk and bandwidth. It cannot switch traffic, edit Compose settings, apply migrations or restart containers. No scheduler is installed.
+
 ## Supported target
 
 A single Docker host running a private portfolio demo on loopback. Use [the quick start](../README.md#run-locally) on Windows. The first build requires network access to install dependencies, compile pgvector and obtain the checksum-verified multilingual encoder. No global npm or Python package installation is required for Compose.
