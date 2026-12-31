@@ -34,6 +34,83 @@ Open the publishing job summary for the exact download URL. Match the environmen
 
 Publication does not restart containers. Desktop automation requires a separate local opt-in per environment. A future agent must validate the release source, commit and image references, skip unchanged digests and require separate review for database changes. Never use Latest to select a non-production release. The backend migrates on startup, so review migration compatibility before starting a second backend against production data.
 
+## Desktop release checks
+
+Copy the reviewed [agent](../checks/deploy_agent.py) to the host. It needs Python 3.12+ and no external Python packages. Run it manually from any directory.
+
+```bash
+python3 deploy_agent.py --list
+python3 deploy_agent.py --env prod
+python3 deploy_agent.py --env prod --pull
+```
+
+The first command checks the GitHub metadata, JSON asset checksum, image names, digests and corresponding successful workflow attempt for each environment. It searches up to 500 public releases. The checksum detects a mismatch with GitHub metadata. It does not independently authenticate the publisher.
+
+The second command compares image references on running containers in Compose project `aihr-prod`. Other environments use `aihr-dev`, `aihr-sit` and `aihr-stg`. Without an environment the agent checks all four. CURRENT means the reference matches, not that the service is healthy. NOT RUNNING also appears for environments that have never been deployed.
+
+The optional third command requires an explicit environment and caches missing images by digest. It consumes disk and bandwidth. It cannot switch traffic, edit Compose settings, apply migrations or restart containers. No scheduler is installed.
+
+## Stage the PROD reverse proxy
+
+Copy the reviewed [proxy directory](../deploy/proxy) to `~/deployments/ai-hr-assistant/proxy` on the Docker host. Keep it separate from the PROD Compose directory. The staging listener binds only to `127.0.0.1:13010`. Existing requests on port 13000 continue to reach the original frontend.
+
+From the proxy directory, check the Docker network and start the proxy.
+
+```bash
+docker network inspect aihr-prod_default --format '{{range .Containers}}{{println .Name}}{{end}}'
+docker compose config --quiet
+docker compose up -d --wait --wait-timeout 90
+docker compose exec -T proxy caddy validate --config /etc/caddy/Caddyfile
+curl -sS -D - -o /dev/null http://127.0.0.1:13010/
+curl -sS -i http://127.0.0.1:13010/api/auth/me
+```
+
+If the frontend uses a different network, confirm its container name is `aihr-prod-frontend-1` and set `AIHR_APP_NETWORK` in the proxy directory's own `.env`. Do not copy the application secrets there.
+
+Expect HTTP 200 on the home page and HTTP 401 for an anonymous identity request. Both responses should have an `X-AIHR-Proxy: caddy` header. The proxy sends all traffic to the existing frontend, which forwards API requests to the backend. No second application stack or migrations are started. To remove the staged proxy, run `docker compose -f ~/deployments/ai-hr-assistant/proxy/compose.yaml down` before removing the application network.
+
+## Non-production environments
+
+Use the same reviewed commit for the proxy files, root `compose.yaml`, `checks/deploy_agent.py` and `checks/init_environment.py`. Place the last three files side by side in a private deployment tools directory on Ubuntu. Keep the original PROD directory unchanged.
+
+Start the proxy with project name `aihr-prod-proxy` first. It owns three separate edge networks. Each non-production frontend joins its own edge network and its stack's default network. PostgreSQL and FastAPI join only the stack's default network. Caddy maps each non-production session cookie to a distinct name and forwards only that environment's session cookie. Treat all environments as trusted. Use separate hosts for stronger isolation.
+
+| Stage | Loopback port | Project |
+| --- | --- | --- |
+| dev | 13003 | aihr-dev |
+| sit | 13002 | aihr-sit |
+| stg | 13001 | aihr-stg |
+
+From the tools directory, run the following in Bash. Select one stage at a time. Initialization accepts only an empty or absent directory and generates separate demo credentials and secrets. It pins the latest verified release for that stage. If interrupted, inspect the files before retrying.
+
+```bash
+(
+  set -eu
+  umask 077
+  stage=dev
+  python3 init_environment.py "$stage"
+  cd "$HOME/deployments/ai-hr-assistant/$stage"
+  docker compose config --quiet
+  docker compose pull
+  docker compose up -d --no-build --wait --wait-timeout 150
+  docker compose exec -T backend python -m app.seed
+  docker compose exec -T backend python -m app.seed_users < .env.demo
+  docker compose ps
+)
+```
+
+Use `docker compose stop` in the relevant environment directory to pause it, and `docker compose start` to resume. A stopped environment's port still reaches the proxy but has no upstream. Keep the proxy networks while environments are attached. Recreating the shared proxy can briefly interrupt traffic on its listeners. The existing direct PROD listener on port 13000 is independent.
+
+## Scheduled DEV application updates
+
+On WSL Ubuntu, keep reviewed copies of `checks/deploy_agent.py` and `checks/dev_update.py` together in `~/deployments/ai-hr-assistant/agent`. The updater requires an initialized and running DEV stack, the Caddy route on port 13003 and Docker access for the current Linux user. Only enable it if you trust the repository's release process. The checks rely on GitHub metadata, not an independent signature.
+
+Run `python3 dev_update.py` to preview. Apply once with `python3 dev_update.py --apply` during a quiet period. DEV can briefly disconnect. A pending migration, stopped service or config mismatch blocks the update. The DB image remains pinned even if the manifest has a newer one. No schema downgrade or volume replacement is attempted.
+
+Copy both files from `deploy/systemd/` to `~/.config/systemd/user/`. Run `systemctl --user daemon-reload` and `systemctl --user enable --now aihr-dev.timer`. The timer requires WSL, the user service manager and Docker Desktop to be running. Inspect runs with `journalctl --user -u aihr-dev.service -n 80`. Disable future checks with `systemctl --user disable --now aihr-dev.timer`.
+
+On a failed app restart or proxy check the updater attempts to restore the previous images and records the failed tag in `dev/.failed-release`. Investigate the logs before clearing that marker. A new tag can proceed independently. Keep `dev/.previous.yaml` and prior images for recovery. After an interrupted update, compare running images with the override before resuming. The updater does not change its own code.
+
 ## Supported target
 
 A single Docker host running a private portfolio demo on loopback. Use [the quick start](../README.md#run-locally) on Windows. The first build requires network access to install dependencies, compile pgvector and obtain the checksum-verified multilingual encoder. No global npm or Python package installation is required for Compose.

@@ -41,8 +41,8 @@ jobs:
       - name: Install testing dependencies
         run: npm ci --prefix checks --ignore-scripts
 
-      - name: Test registry workflow
-        run: python -m unittest discover -s checks -p test_registry.py
+      - name: Test registry and deployment checks
+        run: python -m unittest discover -s checks
 
       - name: Run application verification
         if: ${{ !inputs.registry }}

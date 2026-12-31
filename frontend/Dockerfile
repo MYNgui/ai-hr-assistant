@@ -6,6 +6,7 @@ RUN npm ci --no-fund --no-audit
 FROM deps AS app
 COPY . .
 ENV API_ORIGIN=http://backend:8000
+ARG NEXT_PUBLIC_BUILD_SHA=local
 RUN npm run typecheck && npm run build
 
 FROM node:24-bookworm-slim AS runtime
