@@ -101,15 +101,30 @@ From the tools directory, run the following in Bash. Select one stage at a time.
 
 Use `docker compose stop` in the relevant environment directory to pause it, and `docker compose start` to resume. A stopped environment's port still reaches the proxy but has no upstream. Keep the proxy networks while environments are attached. Recreating the shared proxy can briefly interrupt traffic on its listeners. The existing direct PROD listener on port 13000 is independent.
 
-## Scheduled DEV application updates
+## Scheduled application updates for DEV, SIT and STG
 
-On WSL Ubuntu, keep reviewed copies of `checks/deploy_agent.py` and `checks/dev_update.py` together in `~/deployments/ai-hr-assistant/agent`. The updater requires an initialized and running DEV stack, the Caddy route on port 13003 and Docker access for the current Linux user. Only enable it if you trust the repository's release process. The checks rely on GitHub metadata, not an independent signature.
+Use this only on a trusted private Desktop with WSL Ubuntu, Docker Desktop and the systemd user manager running. GitHub metadata and checksums are trusted here. Each environment needs its own initialized Compose project and working Caddy route. PROD is excluded. Updating applications can briefly interrupt requests.
 
-Run `python3 dev_update.py` to preview. Apply once with `python3 dev_update.py --apply` during a quiet period. DEV can briefly disconnect. A pending migration, stopped service or config mismatch blocks the update. The DB image remains pinned even if the manifest has a newer one. No schema downgrade or volume replacement is attempted.
+Copy reviewed versions of `checks/deploy_agent.py`, `checks/deploy.py` and `checks/dev_update.py` into `~/deployments/ai-hr-assistant/agent`. Install the shared deploy.py before replacing the DEV entry point. The updater never installs its own code. From that directory, preview each environment before enabling timers.
 
-Copy both files from `deploy/systemd/` to `~/.config/systemd/user/`. Run `systemctl --user daemon-reload` and `systemctl --user enable --now aihr-dev.timer`. The timer requires WSL, the user service manager and Docker Desktop to be running. Inspect runs with `journalctl --user -u aihr-dev.service -n 80`. Disable future checks with `systemctl --user disable --now aihr-dev.timer`.
+```bash
+python3 dev_update.py
+python3 deploy.py --env sit
+python3 deploy.py --env stg
+```
 
-On a failed app restart or proxy check the updater attempts to restore the previous images and records the failed tag in `dev/.failed-release`. Investigate the logs before clearing that marker. A new tag can proceed independently. Keep `dev/.previous.yaml` and prior images for recovery. After an interrupted update, compare running images with the override before resuming. The updater does not change its own code.
+Append `--apply` to apply once. Copy the four unit files from `deploy/systemd/` to `~/.config/systemd/user/`. Keep the original DEV timer and use template instances for SIT and STG only.
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now aihr-dev.timer aihr@sit.timer aihr@stg.timer
+systemctl --user list-timers 'aihr*'
+journalctl --user -u aihr@sit.service -n 80 --no-pager
+```
+
+DEV checks every five minutes. SIT and STG check about every 15 minutes with up to 45 seconds of randomized delay. Disable future checks before maintenance with `systemctl --user disable --now aihr@sit.timer` and wait for any active `aihr@sit.service` to finish. Substitute the corresponding unit names for other stages.
+
+Fully stopped stacks are skipped. Partial stacks, pending migrations and config mismatches block updates. DB images stay pinned. On a failed app restart or proxy check, the updater attempts to restore the prior images and records the tag in the target directory's `.failed-release`. Investigate before clearing that marker. Keep `.previous.yaml` and previous images for recovery. After an interrupted update compare running images with the override before resuming.
 
 ## Supported target
 
