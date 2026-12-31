@@ -65,9 +65,41 @@ curl -sS -D - -o /dev/null http://127.0.0.1:13010/
 curl -sS -i http://127.0.0.1:13010/api/auth/me
 ```
 
-If the frontend uses a different network, confirm its Compose service alias is `frontend` and set `AIHR_APP_NETWORK` in the proxy directory's own `.env`. Do not copy the application secrets there.
+If the frontend uses a different network, confirm its container name is `aihr-prod-frontend-1` and set `AIHR_APP_NETWORK` in the proxy directory's own `.env`. Do not copy the application secrets there.
 
 Expect HTTP 200 on the home page and HTTP 401 for an anonymous identity request. Both responses should have an `X-AIHR-Proxy: caddy` header. The proxy sends all traffic to the existing frontend, which forwards API requests to the backend. No second application stack or migrations are started. To remove the staged proxy, run `docker compose -f ~/deployments/ai-hr-assistant/proxy/compose.yaml down` before removing the application network.
+
+## Non-production environments
+
+Use the same reviewed commit for the proxy files, root `compose.yaml`, `checks/deploy_agent.py` and `checks/init_environment.py`. Place the last three files side by side in a private deployment tools directory on Ubuntu. Keep the original PROD directory unchanged.
+
+Start the proxy with project name `aihr-prod-proxy` first. It owns three separate edge networks. Each non-production frontend joins its own edge network and its stack's default network. PostgreSQL and FastAPI join only the stack's default network. Caddy maps each non-production session cookie to a distinct name and forwards only that environment's session cookie. Treat all environments as trusted. Use separate hosts for stronger isolation.
+
+| Stage | Loopback port | Project |
+| --- | --- | --- |
+| dev | 13003 | aihr-dev |
+| sit | 13002 | aihr-sit |
+| stg | 13001 | aihr-stg |
+
+From the tools directory, run the following in Bash. Select one stage at a time. Initialization accepts only an empty or absent directory and generates separate demo credentials and secrets. It pins the latest verified release for that stage. If interrupted, inspect the files before retrying.
+
+```bash
+(
+  set -eu
+  umask 077
+  stage=dev
+  python3 init_environment.py "$stage"
+  cd "$HOME/deployments/ai-hr-assistant/$stage"
+  docker compose config --quiet
+  docker compose pull
+  docker compose up -d --no-build --wait --wait-timeout 150
+  docker compose exec -T backend python -m app.seed
+  docker compose exec -T backend python -m app.seed_users < .env.demo
+  docker compose ps
+)
+```
+
+Use `docker compose stop` in the relevant environment directory to pause it, and `docker compose start` to resume. A stopped environment's port still reaches the proxy but has no upstream. Keep the proxy networks while environments are attached. Recreating the shared proxy can briefly interrupt traffic on its listeners. The existing direct PROD listener on port 13000 is independent.
 
 ## Supported target
 
