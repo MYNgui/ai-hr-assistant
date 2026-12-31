@@ -26,6 +26,14 @@ async function login(role) {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(base);
   await page.getByLabel("Email address").fill(role + "@example.com");
+  const build = page.getByText(/^Build /);
+  await build.waitFor();
+  const revision = await build.locator("code").innerText();
+  if (process.env.EXPECTED_BUILD) {
+    assert.equal(revision, process.env.EXPECTED_BUILD);
+  } else {
+    assert.match(revision, /^[0-9a-f]{8}$/);
+  }
   await page
     .locator("#password")
     .fill(process.env["DEMO_" + role.toUpperCase() + "_PASSWORD"]);

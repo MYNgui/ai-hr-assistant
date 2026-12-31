@@ -55,7 +55,8 @@ def verify(screenshots=False, *, images=None, prebuilt=False):
             if not address.startswith("127.0.0.1:"):
                 raise RuntimeError("Expected a loopback-only verification port")
             subprocess.run(["node", "checks/demo.mjs", "http://" + address], cwd=ROOT, check=True,
-                           env=dict(os.environ, **passwords, CAPTURE="1" if screenshots else "0"))
+                           env=dict(os.environ, **passwords, CAPTURE="1" if screenshots else "0",
+                                    EXPECTED_BUILD="" if prebuilt else os.getenv("GITHUB_SHA", "local")[:8]))
         finally:
             # The name is random and never taken from a user-supplied project or .env.
             cleanup = [] if images else ["--rmi", "local"]

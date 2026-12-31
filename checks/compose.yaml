@@ -8,5 +8,8 @@ services:
       - ./backend/tests:/srv/tests:ro
       - ./examples:/examples:ro
   frontend:
+    build:
+      args:
+        NEXT_PUBLIC_BUILD_SHA: ${GITHUB_SHA:-local}
     ports: !override
       - "127.0.0.1::3000"
