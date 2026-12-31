@@ -101,6 +101,16 @@ From the tools directory, run the following in Bash. Select one stage at a time.
 
 Use `docker compose stop` in the relevant environment directory to pause it, and `docker compose start` to resume. A stopped environment's port still reaches the proxy but has no upstream. Keep the proxy networks while environments are attached. Recreating the shared proxy can briefly interrupt traffic on its listeners. The existing direct PROD listener on port 13000 is independent.
 
+## Scheduled DEV application updates
+
+On WSL Ubuntu, keep reviewed copies of `checks/deploy_agent.py` and `checks/dev_update.py` together in `~/deployments/ai-hr-assistant/agent`. The updater requires an initialized and running DEV stack, the Caddy route on port 13003 and Docker access for the current Linux user. Only enable it if you trust the repository's release process. The checks rely on GitHub metadata, not an independent signature.
+
+Run `python3 dev_update.py` to preview. Apply once with `python3 dev_update.py --apply` during a quiet period. DEV can briefly disconnect. A pending migration, stopped service or config mismatch blocks the update. The DB image remains pinned even if the manifest has a newer one. No schema downgrade or volume replacement is attempted.
+
+Copy both files from `deploy/systemd/` to `~/.config/systemd/user/`. Run `systemctl --user daemon-reload` and `systemctl --user enable --now aihr-dev.timer`. The timer requires WSL, the user service manager and Docker Desktop to be running. Inspect runs with `journalctl --user -u aihr-dev.service -n 80`. Disable future checks with `systemctl --user disable --now aihr-dev.timer`.
+
+On a failed app restart or proxy check the updater attempts to restore the previous images and records the failed tag in `dev/.failed-release`. Investigate the logs before clearing that marker. A new tag can proceed independently. Keep `dev/.previous.yaml` and prior images for recovery. After an interrupted update, compare running images with the override before resuming. The updater does not change its own code.
+
 ## Supported target
 
 A single Docker host running a private portfolio demo on loopback. Use [the quick start](../README.md#run-locally) on Windows. The first build requires network access to install dependencies, compile pgvector and obtain the checksum-verified multilingual encoder. No global npm or Python package installation is required for Compose.

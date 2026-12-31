@@ -1,0 +1,9 @@
+[Unit]
+Description=Update verified AI HR Assistant DEV applications
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/deployments/ai-hr-assistant/agent
+ExecStart=/usr/bin/python3 -u dev_update.py --apply
+UMask=0077
+TimeoutStartSec=20min
