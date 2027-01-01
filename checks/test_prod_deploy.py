@@ -51,3 +51,21 @@ class ProdDeploymentTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 prod.prepare("legacy", "prod-1-1")
         self.probe.assert_not_called()
+
+    def test_new_slot_tracks_only_application_images(self):
+        images = {"frontend": "ui", "backend": "api", "db": "pinned"}
+        for slot in ("blue", "green"):
+            recorded = prod.slot_images(slot, images)
+            self.assertEqual(recorded, {f"aihr-prod-{slot}-frontend-1": "ui",
+                                        f"aihr-prod-{slot}-backend-1": "api"})
+            self.assertEqual(prod.slot_names(slot, recorded), list(recorded))
+
+    def test_previous_slot_names_still_support_rollback(self):
+        old = {"aihr-prod-green-web-1": "ui", "aihr-prod-green-api-1": "api"}
+        self.assertEqual(prod.slot_names("green", old), list(old))
+
+    def test_reject_mixed_or_foreign_slot_names(self):
+        for names in (["aihr-prod-green-web-1", "aihr-prod-green-backend-1"],
+                      ["aihr-prod-blue-frontend-1", "aihr-prod-blue-backend-1"], []):
+            with self.assertRaises(ValueError):
+                prod.slot_names("green", dict.fromkeys(names))
