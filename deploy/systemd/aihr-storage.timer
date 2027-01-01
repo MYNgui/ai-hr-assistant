@@ -1,0 +1,9 @@
+[Unit]
+Description=Weekly AI HR Assistant image maintenance
+
+[Timer]
+OnCalendar=Sun *-*-* 04:00:00 Asia/Kuala_Lumpur
+Persistent=true
+
+[Install]
+WantedBy=timers.target
