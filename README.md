@@ -51,7 +51,7 @@ Sign-in email is separate from the editable employee email. User accounts are pr
 
 Open [Employees](http://127.0.0.1:3000), [Swagger UI](http://127.0.0.1:8000/docs) or [Health](http://127.0.0.1:8000/health). Run `docker compose down` to stop while keeping data. Run `docker compose up -d --wait` to restart.
 
-The first build downloads dependencies and a checksum-verified multilingual encoder. **Local demo** uses local embeddings, extractive retrieval and rule-based tool selection. Local generative model fine-tuning is planned. [Optional OpenAI mode](docs/reference.md#optional-openai-mode) uses Responses function calling and can incur charges.
+The first build downloads dependencies and a checksum-verified multilingual encoder. **Local demo** uses local embeddings, extractive retrieval and rule-based tool selection. The [local AI experiment](docs/local-ai.md) documents GPU checks and the planned fine-tuning baseline. [Optional OpenAI mode](docs/reference.md#optional-openai-mode) uses Responses function calling and can incur charges.
 
 ### Try it
 
