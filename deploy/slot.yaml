@@ -1,0 +1,41 @@
+services:
+  api:
+    image: ${BACKEND_IMAGE:?}
+    env_file: ../prod/.env
+    environment:
+      POSTGRES_HOST: aihr-prod-db-1
+      POSTGRES_PORT: 5432
+    # Schema changes require a separate maintenance plan.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+    networks:
+      default:
+        aliases: [backend]
+      database: {}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  web:
+    image: ${FRONTEND_IMAGE:?}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      default: {}
+      edge:
+        aliases: ["prod-${SLOT:?}-web"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "Promise.all(['/', '/api/auth/me'].map(p=>fetch('http://127.0.0.1:3000'+p,{redirect:'manual'}))).then(([a,b])=>process.exit(a.status===200 && b.status===401?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+networks:
+  database:
+    external: true
+    name: aihr-prod_default
+  edge:
+    external: true
+    name: aihr-prod-proxy_prod_edge
