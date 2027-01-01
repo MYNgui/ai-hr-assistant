@@ -174,6 +174,14 @@ Run `python3 prod_backup.py --backup` for an extra verified backup. The lock pre
 
 After success the newest seven automated archives remain in `~/deployments/ai-hr-assistant/backups/prod/` with UTC names. Manual .dump files are preserved. Monitor journal failures and the newest archive date. These archives contain sensitive data in plaintext. Copy verified backup directories to separate protected storage and keep separate secure copies of deployment secrets. A local backup alone cannot recover a lost Desktop. Real disaster recovery requires a compatible PostgreSQL and pgvector image, a separately provisioned database and application role, and validation before routing traffic. Never run pg_restore directly against the live database.
 
+## Project image maintenance
+
+On the deployment host, place `checks/storage_maintenance.py` in the agent directory. Run `python3 storage_maintenance.py` for a preview. Run `python3 storage_maintenance.py --apply` to recompute candidates and remove unused digest references without an age threshold. The four Compose projects must be initialized. Avoid manual pulls and container changes during cleanup.
+
+Only single-digest frontend, backend and db images from this project's GHCR namespace qualify. Containers including stopped ones, Compose pins, previous and candidate overrides, and Blue and Green records protect references. Images cached only for future deployment can be removed and may need downloading again. No container, volume or network pruning is performed. Docker disk usage includes shared layers.
+
+For optional weekly cleanup, review the preview, install `deploy/systemd/aihr-storage.service` and `aihr-storage.timer` under `~/.config/systemd/user/`, then run `systemctl --user daemon-reload` and `systemctl --user enable --now aihr-storage.timer`. The timer schedules deletion on Sundays at 04:00 Asia/Kuala_Lumpur and can catch up after downtime. Review `journalctl --user -u aihr-storage.service`. Disable with `systemctl --user disable --now aihr-storage.timer`.
+
 ## Supported target
 
 A single Docker host running a private portfolio demo on loopback. Use [the quick start](../README.md#run-locally) on Windows. The first build requires network access to install dependencies, compile pgvector and obtain the checksum-verified multilingual encoder. No global npm or Python package installation is required for Compose.
