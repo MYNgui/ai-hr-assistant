@@ -1,5 +1,7 @@
 # Architecture
 
+[Release and infrastructure diagrams](delivery.md) · [Verification](verification.md)
+
 The application is a modular FastAPI service and a separate Next.js client. Business rules stay in Python so the Leave form, assistant and API all evaluate the same employee and date range.
 
 ```mermaid
@@ -66,4 +68,3 @@ Only an authorized reviewer can approve or reject through the separate Leave API
 - **Retrieval.** Up to three passages can be returned. Source snapshots preserve what the reader saw even after a policy changes. Deleting a document cannot erase text already present in a conversation.
 - **Model boundary.** Demo uses deterministic routing, extractive answers and presets. OpenAI mode uses at most one strict function call per turn. The backend renders results directly and omits tool and cited turns from subsequent model history. User-entered messages and retrieved excerpts can reach OpenAI only in the optional mode.
 - **Scope.** A single company shares all published policies. No tenant isolation, policy-level ACLs, OCR, background ingestion or public holiday calendars are implemented. Use fictional data.
-

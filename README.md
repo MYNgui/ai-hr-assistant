@@ -1,10 +1,10 @@
 # AI HR Assistant
 
-Employees can look up company policies, check their own remaining leave and prepare a request in one conversation. HR reviews the request in a separate queue. Every submission requires explicit employee confirmation.
+A full-stack HR application for employee records, leave approvals and policy questions. An employee can ask about a policy, check their own allowance and review a leave request in one conversation. The employee confirms submission. An authorized reviewer makes the decision.
 
-**Next.js · TypeScript · FastAPI · PostgreSQL 18 · pgvector · Docker Compose**
+**Next.js · TypeScript · FastAPI · PostgreSQL 18 · pgvector · Docker Compose · GitHub Actions**
 
-[Demo walkthrough](docs/demo.md) · [Architecture](docs/architecture.md) · [Verification](docs/verification.md) · [API and development](docs/reference.md)
+[Run locally](#run-locally) · [Demo walkthrough](docs/demo.md) · [Architecture](docs/architecture.md) · [CI/CD and infrastructure](docs/delivery.md) · [Runbook](docs/runbook.md)
 
 ![Employee reviewing a leave request before submission](docs/screenshots/review.png)
 
@@ -19,11 +19,19 @@ Employees can look up company policies, check their own remaining leave and prep
 
 The included fictional policy describes 16 days of leave. A fresh employee account has 14. This distinction is intentional. A document can explain the rules, while only the leave service determines the available balance.
 
-See the [development workflow](docs/development-workflow.md) for branch naming, PR checks and release promotion.
+## Engineering highlights
+
+| Explore | What to look for |
+| --- | --- |
+| [Application architecture](docs/architecture.md) | Role and ownership checks, streaming chat, source citations and a single-use confirmation flow |
+| [Verification](docs/verification.md) | An isolated browser journey from policy upload to approval, plus 18 fixed AI regression scenarios |
+| [Release pipeline](docs/delivery.md#release-pipeline) | DEV builds the images. SIT, STG and manually triggered PROD verify promoted digests. |
+| [Blue-green deployment](docs/delivery.md#blue-green-cutover) | Caddy switches between two application versions sharing PostgreSQL. The operator can switch back after a regression. |
+| [Operations](docs/runbook.md) | Automated restore drills, retention and project-scoped image cleanup |
 
 ## Run locally
 
-Start Docker Desktop. From the repository root in PowerShell with Python 3.12 available, run
+**No API key is required.** Start Docker Desktop and run these commands from the repository root in Windows PowerShell with Python 3.12 available. This creates an independent local stack. You do not need access to the private deployment host.
 
 ```powershell
 .\setup.ps1
@@ -31,7 +39,7 @@ docker compose up -d --build --wait
 .\seed-demo.ps1
 ```
 
-Setup preserves the database password and fills in missing secrets in `.env`. It also generates three random local passwords in `.env.demo`. Keep both ignored files private. Run setup on existing Phase 1 installations before rebuilding. The backend applies migrations at startup. The demo seed skips existing profiles and accounts and does not reset passwords. Keep the original files when reusing the database volume.
+Setup preserves the database password and fills in missing secrets in `.env`. It also generates three random local passwords in `.env.demo`. Keep both ignored files private. The backend applies migrations at startup. The demo seed skips existing profiles and accounts and does not reset passwords. Keep the original files when reusing the database volume.
 
 | Account | Local password variable | Permissions |
 | --- | --- | --- |
@@ -43,7 +51,7 @@ Sign-in email is separate from the editable employee email. User accounts are pr
 
 Open [Employees](http://127.0.0.1:3000), [Swagger UI](http://127.0.0.1:8000/docs) or [Health](http://127.0.0.1:8000/health). Run `docker compose down` to stop while keeping data. Run `docker compose up -d --wait` to restart.
 
-The first build downloads dependencies and a checksum-verified multilingual encoder. After setup, the default **Local demo** runs without a paid API. It uses local embeddings, extractive retrieval and rule-based tool selection. [Optional OpenAI mode](docs/reference.md#optional-openai-mode) uses Responses function calling and can incur charges.
+The first build downloads dependencies and a checksum-verified multilingual encoder. **Local demo** uses local embeddings, extractive retrieval and rule-based tool selection. Local generative model fine-tuning is planned. [Optional OpenAI mode](docs/reference.md#optional-openai-mode) uses Responses function calling and can incur charges.
 
 ### Try it
 
@@ -66,6 +74,14 @@ python checks/verify.py
 ```
 
 This builds a disposable stack, applies migrations, runs the backend and AI checks, and drives a real browser through publication, submission and approval. The [verification guide](docs/verification.md) explains each gate and how to regenerate the screenshots.
+
+## Operating the private demo
+
+The optional deployment uses one Windows Desktop with Docker Desktop and WSL. Tailscale Serve forwards private traffic to Caddy. GitHub Actions publishes verified release metadata and the host pulls images from GHCR. Publishing a release leaves the running PROD slot unchanged until an operator switches traffic.
+
+- [Branch and PR workflow](docs/development-workflow.md) · [Network diagram](docs/delivery.md#private-host-and-network-boundaries)
+- [Installation and configuration](docs/deployment.md) · [Release, rollback and recovery](docs/runbook.md)
+- [API and local development](docs/reference.md) · [Security and availability limits](docs/delivery.md#security-and-availability)
 
 ## Design and scope
 

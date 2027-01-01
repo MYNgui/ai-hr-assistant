@@ -1,5 +1,7 @@
 # Docker deployment
 
+[Local quick start](../README.md#run-locally) · [Deployment diagrams](delivery.md) · [Operator runbook](runbook.md)
+
 ## Release images on GHCR
 
 Registry publishing is opt-in. Create a **repository variable** named `GHCR_ENABLED` with value `true` under Settings → Secrets and variables → Actions → Variables. Set it before merging into DEV or manually run **Deploy - DEV** on `release_dev` afterwards. Leave it unset to keep the local build and preview path. PR checks always use the local build path.
@@ -32,7 +34,7 @@ Each successful publisher creates a separate GitHub Release tagged `<environment
 
 Open the publishing job summary for the exact download URL. Match the environment, repository, commit and image references against the verification summary. When promoting unchanged source, compare the tree ID and all three image digests across releases. Commit IDs may differ. Schema 1 records the run ID and attempt of verification. A retry of only the publisher can have a later attempt number. Treat all metadata as public.
 
-Publication does not restart containers. Desktop automation requires a separate local opt-in per environment. A future agent must validate the release source, commit and image references, skip unchanged digests and require separate review for database changes. Never use Latest to select a non-production release. The backend migrates on startup, so review migration compatibility before starting a second backend against production data.
+The Desktop [release agent](../checks/deploy_agent.py) validates the publisher workflow and image references. Optional DEV, SIT and STG timers update changed applications and leave the database image pinned. PROD requires an explicit prepare and switch. The ordinary backend command applies migrations at startup. The blue-green template overrides it and the controller checks schema compatibility before starting the candidate.
 
 ## Desktop release checks
 
@@ -48,7 +50,7 @@ The first command checks the GitHub metadata, JSON asset checksum, image names, 
 
 The second command compares image references on running containers in Compose project `aihr-prod`. Other environments use `aihr-dev`, `aihr-sit` and `aihr-stg`. Without an environment the agent checks all four. CURRENT means the reference matches, not that the service is healthy. NOT RUNNING also appears for environments that have never been deployed.
 
-The optional third command requires an explicit environment and caches missing images by digest. It consumes disk and bandwidth. It cannot switch traffic, edit Compose settings, apply migrations or restart containers. No scheduler is installed.
+The optional third command requires an explicit environment and caches missing images by digest. It consumes disk and bandwidth. It cannot switch traffic, edit Compose settings, apply migrations or restart containers. This command alone installs no scheduler.
 
 ## Stage the PROD reverse proxy
 
@@ -71,7 +73,7 @@ Expect HTTP 200 on the home page and HTTP 401 for an anonymous identity request.
 
 ## Manual PROD blue-green deployment
 
-The supported layout uses the original aihr-prod project, its aihr-prod_default network and aihr-prod-db-1 database. The original frontend on 13000 is always legacy. Use the Caddy listener on 13010 for users who should follow traffic switches. Keep both listeners private. Each slot has a private backend alias and shares only the database network for API access and the proxy edge for web access. There is no automatic PROD timer.
+The supported layout uses the original aihr-prod project, its aihr-prod_default network and aihr-prod-db-1 database. Host loopback 13000 belongs to the legacy frontend only while it runs. Forward private client port 13000 to the Caddy listener on host loopback 13010. See the [route checks](runbook.md#check-the-live-route). Keep both listeners private. Each slot has a private backend alias and shares only the database network for API access and the proxy edge for web access. There is no automatic PROD timer.
 
 ### Upgrading existing slots
 
@@ -196,7 +198,7 @@ The frontend runs a standalone Next.js build as the node user. The API origin is
 
 ## Operate the stack
 
-From the repository root, inspect state, migrations and the local API with PowerShell.
+The following commands apply only to the local development stack. For the shared PROD database and live slots, follow the [operator runbook](runbook.md). From the repository root, inspect state, migrations and the local API with PowerShell.
 
 ```powershell
 docker compose config --quiet
@@ -215,4 +217,3 @@ docker compose logs --tail 50 backend
 ## Limits
 
 This stack is designed for fictional data and trusted uploads. Public hosting requires separate work on TLS, secure cookies, rate limiting, secret management, file isolation, retention policies, restricted database privileges, monitoring and tested recovery. The original documents, messages, leave reasons and citations persist in PostgreSQL. Treat its backups as private. Review what can leave the machine before enabling [OpenAI mode](reference.md#optional-openai-mode).
-
