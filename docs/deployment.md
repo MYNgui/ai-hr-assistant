@@ -73,6 +73,14 @@ Expect HTTP 200 on the home page and HTTP 401 for an anonymous identity request.
 
 The supported layout uses the original aihr-prod project, its aihr-prod_default network and aihr-prod-db-1 database. The original frontend on 13000 is always legacy. Use the Caddy listener on 13010 for users who should follow traffic switches. Keep both listeners private. Each slot has a private backend alias and shares only the database network for API access and the proxy edge for web access. There is no automatic PROD timer.
 
+### Upgrading existing slots
+
+Install the updated `prod_deploy.py` and `slot.yaml` together in the agent directory between deployments. Keep the existing hidden slot records and Caddyfile. The current slot keeps serving under its existing names. Prepare and switch to the inactive color first. Verify the new version and retain the previous color until the rollback window ends. Its names change when that color is next prepared. Avoid manual container renames.
+
+Each slot runs one container per service. Docker displays `aihr-prod-<color>-frontend-1` and `aihr-prod-<color>-backend-1`. Compose service keys remain `web` and `api` to preserve service identity and DNS isolation. Each frontend resolves `backend` only on its private network. Caddy continues using `prod-<color>-web`.
+
+### Deployment steps
+
 1. Promote the same tested tree through STG to release_prod. Run Deploy - PROD on release_prod with DEPLOY-PROD. Confirm the published commit and the image digests against STG.
 2. Keep a current, tested database backup. Choose a quiet window. Copy reviewed checks/prod_deploy.py, checks/deploy_agent.py and deploy/slot.yaml into the Desktop agent directory. Update proxy/compose.yaml from deploy/proxy/compose.yaml once to add the prod_edge network. Keep the existing proxy/config/Caddyfile, which stores the active route. Back up both files first. Run docker compose up -d --wait from the proxy directory. This may briefly interrupt all proxy listeners.
 3. Use the following commands from the agent directory. Substitute the actual verified release tag. Preparing replaces the inactive slot, so finish the previous rollback window first.
