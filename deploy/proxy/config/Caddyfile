@@ -1,0 +1,25 @@
+:8080 {
+	header X-AIHR-Proxy caddy
+	reverse_proxy aihr-prod-frontend-1:3000
+}
+
+# Forward only the cookie for this environment on the shared host.
+(sandbox) {
+	header X-AIHR-Proxy {args[0]}
+	reverse_proxy {args[0]}-web:3000 {
+		header_up Cookie "hr_session={cookie.hr_{args[0]}_session}"
+		header_down Set-Cookie "^hr_session=" "hr_{args[0]}_session="
+	}
+}
+
+:8083 {
+	import sandbox dev
+}
+
+:8082 {
+	import sandbox sit
+}
+
+:8081 {
+	import sandbox stg
+}

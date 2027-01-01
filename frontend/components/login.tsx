@@ -89,6 +89,9 @@ export function Login({ enter }: { enter: (identity: Identity) => void }) {
           <ArrowRight size={17} />
         </Button>
       </form>
+      <p className="mt-5 text-xs text-slate-500">
+        Build <code>{process.env.NEXT_PUBLIC_BUILD_SHA?.slice(0, 8) || "local"}</code>
+      </p>
     </main>
   );
 }
