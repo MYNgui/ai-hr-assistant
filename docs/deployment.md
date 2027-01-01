@@ -155,6 +155,25 @@ DEV checks every five minutes. SIT and STG check about every 15 minutes with up 
 
 Fully stopped stacks are skipped. Partial stacks, pending migrations and config mismatches block updates. DB images stay pinned. On a failed app restart or proxy check, the updater attempts to restore the prior images and records the tag in the target directory's `.failed-release`. Investigate before clearing that marker. Keep `.previous.yaml` and previous images for recovery. After an interrupted update compare running images with the override before resuming.
 
+## Daily PROD backup and restore drill
+
+Copy reviewed `checks/prod_backup.py` to `~/deployments/ai-hr-assistant/agent/` and `deploy/systemd/aihr-backup.{service,timer}` to `~/.config/systemd/user/` on the Ubuntu Docker host. Run as the deployment user. Keep Docker Desktop and WSL running. The user timer runs at 03:00 Asia/Kuala_Lumpur, catches a missed run when activated and retries failures at 15-minute intervals with a four-start limit per two hours.
+
+```bash
+cd ~/deployments/ai-hr-assistant/agent
+systemctl --user daemon-reload
+systemctl --user start aihr-backup.service
+journalctl --user -u aihr-backup.service -n 40 --no-pager
+python3 prod_backup.py --list
+python3 prod_backup.py --verify latest
+systemctl --user enable --now aihr-backup.timer
+systemctl --user list-timers aihr-backup.timer
+```
+
+Run `python3 prod_backup.py --backup` for an extra verified backup. The lock prevents overlapping jobs. To verify an older archive, replace latest with the exact auto-* directory name. Each run dumps the database in aihr-prod-db-1 to a private temporary directory, checks SHA-256, and restores into a disposable network-isolated container using the same local image. The drill checks Alembic, pgvector and reads key tables. It skips ownership and grants. It never restores into the running database. Allow room for the dump and a full restored database. If interrupted forcibly, inspect leftover aihr-restore-* containers and .pending-* directories before cleanup.
+
+After success the newest seven automated archives remain in `~/deployments/ai-hr-assistant/backups/prod/` with UTC names. Manual .dump files are preserved. Monitor journal failures and the newest archive date. These archives contain sensitive data in plaintext. Copy verified backup directories to separate protected storage and keep separate secure copies of deployment secrets. A local backup alone cannot recover a lost Desktop. Real disaster recovery requires a compatible PostgreSQL and pgvector image, a separately provisioned database and application role, and validation before routing traffic. Never run pg_restore directly against the live database.
+
 ## Supported target
 
 A single Docker host running a private portfolio demo on loopback. Use [the quick start](../README.md#run-locally) on Windows. The first build requires network access to install dependencies, compile pgvector and obtain the checksum-verified multilingual encoder. No global npm or Python package installation is required for Compose.
