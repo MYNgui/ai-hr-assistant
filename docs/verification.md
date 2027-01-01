@@ -1,5 +1,7 @@
 # Verification
 
+[Application architecture](architecture.md) · [Release pipeline](delivery.md#release-pipeline)
+
 Run the following from the project root with Docker Compose, Node.js 24, Python 3.12 and Edge on Windows or Chrome on Linux. Use a current Compose version that supports `!override` and `!reset`. The local run used Compose 5.7.1. The build and test dependency install require network access. The application uses demo mode throughout.
 
 ```powershell
@@ -11,7 +13,7 @@ To select Chrome on Windows, set `$env:BROWSER_CHANNEL = "chrome"`. To update th
 
 ## Execution
 
-Run `python -m unittest discover -s checks -v` for branch and registry tests without Docker or credentials. Registry tests simulate push and pull operations. The [release workflow](deployment.md#release-images-on-ghcr) also supports testing prebuilt images.
+Run `python -m unittest discover -s checks -v` for branch, registry, deployment, backup and cleanup tests without Docker or credentials. Registry tests simulate push and pull operations. The [release workflow](deployment.md#release-images-on-ghcr) also supports testing prebuilt images.
 
 [verify.py](../checks/verify.py) creates a randomly named Compose project, a fresh volume and temporary credentials. It overrides the app environment file, disables host database and backend ports and binds the frontend to a free loopback port. Your regular app can stay running. No seed passwords or model keys are needed.
 
@@ -37,4 +39,3 @@ The [evaluation suite](../backend/tests/test_evaluation.py) uses a fixed employe
 These are 18 scenarios inside one pytest test. The suite fails on any mismatch. The small fixed corpus measures regression behavior only. It does not measure accuracy on new companies, ranking across large libraries or responses from a live OpenAI model.
 
 To change coverage, add a prompt and expected output to `CASES`. Include both a supported question and a nearby unsupported question, then run the verifier again. For backend-only iterations on a development database, follow the [development instructions](reference.md#development-and-tests-on-windows).
-
