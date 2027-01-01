@@ -12,6 +12,7 @@ services:
       - ./config:/etc/caddy:ro
     networks:
       - app
+      - prod_edge
       - dev
       - sit
       - stg
@@ -22,6 +23,7 @@ services:
       retries: 6
 
 networks:
+  prod_edge: {}
   dev: {}
   sit: {}
   stg: {}
