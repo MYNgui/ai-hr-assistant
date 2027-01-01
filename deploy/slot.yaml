@@ -1,5 +1,7 @@
 services:
+  # Keep service DNS names stable on the shared networks.
   api:
+    container_name: aihr-prod-${SLOT:?}-backend-1
     image: ${BACKEND_IMAGE:?}
     env_file: ../prod/.env
     environment:
@@ -18,6 +20,7 @@ services:
       timeout: 4s
       retries: 20
   web:
+    container_name: aihr-prod-${SLOT:?}-frontend-1
     image: ${FRONTEND_IMAGE:?}
     restart: unless-stopped
     depends_on:
