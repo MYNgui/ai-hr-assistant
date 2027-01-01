@@ -54,13 +54,27 @@ def state(slot):
     return AGENT / f".{slot}.json"
 
 
+def slot_images(slot, images):
+    return {f"aihr-prod-{slot}-{service}-1": images[service]
+            for service in ("frontend", "backend")}
+
+
+def slot_names(slot, recorded):
+    # Old slots must stay eligible for rollback until prepared again.
+    for services in (("frontend", "backend"), ("web", "api")):
+        names = [f"aihr-prod-{slot}-{service}-1" for service in services]
+        if set(recorded) == set(names):
+            return names
+    raise ValueError(f"Unexpected container names for {slot}")
+
+
 def healthy(slot):
     if slot == "legacy":
         names = ["aihr-prod-frontend-1", "aihr-prod-backend-1"]
         expected = None
     else:
         expected = json.loads(state(slot).read_text())
-        names = [f"aihr-prod-{slot}-{service}-1" for service in ("web", "api")]
+        names = slot_names(slot, expected["images"])
     for name in names:
         result = run("inspect", "--format", "{{.State.Health.Status}} {{.Config.Image}}", name)
         health, image = result.split()
@@ -89,8 +103,7 @@ def prepare(current, tag):
         raise RuntimeError("Route changed during preparation")
     state(target).unlink(missing_ok=True)
     compose("up", "-d", "--no-build", "--pull", "never", "--wait", "--wait-timeout", "180")
-    record = {"tag": tag, "images": {f"{project}-web-1": images["frontend"],
-                                     f"{project}-api-1": images["backend"]}}
+    record = {"tag": tag, "images": slot_images(target, images)}
     state(target).write_text(json.dumps(record))
     healthy(target)
     print(f"READY {target} {tag}. Still serving {current}. DB pinned.")
