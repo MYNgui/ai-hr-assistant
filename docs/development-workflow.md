@@ -1,5 +1,7 @@
 # Development workflow
 
+[Release pipeline](delivery.md#release-pipeline) · [Operator runbook](runbook.md)
+
 Create an issue and branch from the current target. For example, for issue #3 run
 
 ```powershell
