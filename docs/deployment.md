@@ -69,6 +69,27 @@ If the frontend uses a different network, confirm its container name is `aihr-pr
 
 Expect HTTP 200 on the home page and HTTP 401 for an anonymous identity request. Both responses should have an `X-AIHR-Proxy: caddy` header. The proxy sends all traffic to the existing frontend, which forwards API requests to the backend. No second application stack or migrations are started. To remove the staged proxy, run `docker compose -f ~/deployments/ai-hr-assistant/proxy/compose.yaml down` before removing the application network.
 
+## Manual PROD blue-green deployment
+
+The supported layout uses the original aihr-prod project, its aihr-prod_default network and aihr-prod-db-1 database. The original frontend on 13000 is always legacy. Use the Caddy listener on 13010 for users who should follow traffic switches. Keep both listeners private. Each slot has a private backend alias and shares only the database network for API access and the proxy edge for web access. There is no automatic PROD timer.
+
+1. Promote the same tested tree through STG to release_prod. Run Deploy - PROD on release_prod with DEPLOY-PROD. Confirm the published commit and the image digests against STG.
+2. Keep a current, tested database backup. Choose a quiet window. Copy reviewed checks/prod_deploy.py, checks/deploy_agent.py and deploy/slot.yaml into the Desktop agent directory. Update proxy/compose.yaml from deploy/proxy/compose.yaml once to add the prod_edge network. Keep the existing proxy/config/Caddyfile, which stores the active route. Back up both files first. Run docker compose up -d --wait from the proxy directory. This may briefly interrupt all proxy listeners.
+3. Use the following commands from the agent directory. Substitute the actual verified release tag. Preparing replaces the inactive slot, so finish the previous rollback window first.
+
+```bash
+python3 prod_deploy.py
+python3 deploy_agent.py --list --env prod
+python3 prod_deploy.py --prepare prod-RUN_ID-ATTEMPT
+# First deployment only. Use the READY color for subsequent deployments.
+python3 prod_deploy.py --switch green
+python3 prod_deploy.py
+```
+
+Preparation pulls only the two verified application images and runs Alembic current --check-heads against the existing DB. Neither slot runs schema upgrades. If the check fails, stop and plan a separate migration. The old and new applications must both support the same schema and data. Test login, the build revision and employee reads through 13010. The original deploy_agent.py image comparison still reports the legacy Compose project.
+
+Switching checks target health and reachability, changes only the PROD upstream and slot header, reloads Caddy and checks HTTP 200 and anonymous API 401. On failure it attempts to restore the previous route. Use `python3 prod_deploy.py --switch legacy` for the first rollback, then use the previous color for later rollbacks. This restores routing only. Writes persist. An interruption during reload may require inspecting the Caddyfile and reloading it from the proxy directory with `docker compose exec -T proxy caddy reload --config /etc/caddy/Caddyfile`. Do not overwrite the live Caddyfile during routine upgrades. Keep the old containers running while requests drain. Avoid simultaneous manual Compose changes.
+
 ## Non-production environments
 
 Use the same reviewed commit for the proxy files, root `compose.yaml`, `checks/deploy_agent.py` and `checks/init_environment.py`. Place the last three files side by side in a private deployment tools directory on Ubuntu. Keep the original PROD directory unchanged.
